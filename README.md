@@ -35,7 +35,7 @@ The LLM only writes advice. Every number on screen comes from OpenWeatherMap, ag
 ### Install and run
 
 ```bash
-git clone <this repo> weather-assistant && cd weather-assistant
+git clone https://github.com/hrso94/weather-assistant.git && cd weather-assistant
 npm install                # installs the server and web workspaces
 cp .env.example .env       # then fill in the two API keys
 npm run dev                # backend on :3000 and frontend on :5173
@@ -48,7 +48,7 @@ Open <http://localhost:5173>.
 | `npm run dev` | Backend (auto-reload) and frontend dev server together |
 | `npm run dev:server` / `npm run dev:web` | Each one on its own |
 | `npm run build && npm start` | Production build; the server also serves the built UI on <http://localhost:3000> |
-| `docker compose up --build` | The same production build in a container on <http://localhost:3000> (reads `.env`) |
+| `docker compose up --build` | The same production build in a container on <http://localhost:3000> (reads `.env`; the port follows `PORT`) |
 
 ### Environment variables (`.env`)
 
@@ -57,7 +57,7 @@ Open <http://localhost:5173>.
 | `OPENWEATHER_API_KEY` | yes | OpenWeatherMap key (free tier) |
 | `GROQ_API_KEY` | yes | Groq key (free tier) |
 | `GROQ_MODEL` | yes | A Groq model that supports structured outputs in strict mode. Default: `openai/gpt-oss-20b` |
-| `PORT` | no | Backend port, default `3000` |
+| `PORT` | no | Backend port, default `3000`. The dev proxy and docker compose use the same value |
 
 The keys exist only in the backend's `.env`, which git ignores. The browser talks only to our backend (through the Vite proxy in development), so no key ever reaches the frontend. Error messages never contain request URLs, because OpenWeatherMap takes its key as a query parameter.
 
@@ -129,6 +129,8 @@ A real response (trimmed: two periods and some advice items left out):
 ```
 
 Profile tags: `cold-sensitive`, `running`, `cycling`, `kids`, `dog`. The note is optional, up to 200 characters.
+
+One search costs 2 OpenWeatherMap calls (geocoding and forecast) and 1 Groq call (2 if the first answer fails validation), well within the free tiers.
 
 Errors always come as `{ "error": { "code", "message" } }`, with a message written for the user and never a stack trace:
 
@@ -219,6 +221,7 @@ server/
     http.ts             fetch with timeouts -> typed UpstreamError
     retry.ts            exponential backoff for 429 / 5xx / network errors
     errors.ts           user-facing error messages
+    logger.ts           logger type (silent in tests)
     profile.ts          profile tags and note
     weather/owm.ts      OpenWeatherMap client (Geocoding + 5 day / 3 hour forecast)
     weather/aggregate.ts  forecast slots -> day and period summaries
