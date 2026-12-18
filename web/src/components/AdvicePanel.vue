@@ -27,7 +27,7 @@ const groups = computed(() => {
       <div v-for="group in groups" :key="group.title" class="group" :class="{ warning: group.warning }">
         <h3>{{ group.title }}</h3>
         <ul class="recs">
-          <li v-for="item in group.items" :key="item.title">
+          <li v-for="(item, index) in group.items" :key="index">
             <strong>{{ item.title }}</strong>
             <span class="muted">{{ item.reason }}</span>
           </li>

@@ -35,11 +35,14 @@ export function dateOutOfRange(check: Exclude<DateCheck, { ok: true }>, place: s
         `Forecasts only reach ${MAX_DAYS_AHEAD} days ahead. ${CHOOSE_DATE}`,
       );
     case "not-in-forecast": {
-      const range = `${check.availableDates[0]} to ${check.availableDates.at(-1)}`;
+      // Either day +5 is not covered yet, or it is late evening and today has no slots left.
+      const [first] = check.availableDates;
+      const last = check.availableDates.at(-1);
+      const available = first ? ` Available dates: ${first} to ${last}.` : "";
       return new AppError(
         400,
         "DATE_OUT_OF_RANGE",
-        `The forecast for ${place} doesn't reach that date yet. Available dates: ${range}.`,
+        `The forecast for ${place} has no data for that date.${available}`,
         { availableDates: check.availableDates },
       );
     }

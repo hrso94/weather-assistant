@@ -85,6 +85,14 @@ describe("checkForecastDate (with the city's UTC offset)", () => {
     });
   });
 
+  it("reports today as not in the forecast late in the evening, when no slots are left", () => {
+    // 23:30 in Zagreb; the next forecast step is already tomorrow at 00:00 local.
+    const lateEvening = new Date("2026-12-18T22:30:00Z");
+    const fromMidnight = slots.map((t) => t + 11 * HOUR); // first slot 23:00 UTC = 00:00 local, Dec 19
+    const check = checkForecastDate("2026-12-18", lateEvening, fromMidnight, zagreb);
+    expect(check).toMatchObject({ ok: false, reason: "not-in-forecast" });
+  });
+
   it("reports the available dates when day +5 is not covered yet", () => {
     // The last slot is 09:00 UTC on Dec 23, so Dec 23 is covered, but only
     // its first hours. Drop those to simulate a forecast that ends on Dec 22.

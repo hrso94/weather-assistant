@@ -66,6 +66,27 @@ export interface AppDeps {
  * dependencies, so integration tests run the real routes against fake APIs.
  */
 export function createApp({ weather, advisor, now = () => new Date(), logger = console, staticDir }: AppDeps) {
+  async function fromWeatherService<T>(request: Promise<T>): Promise<T> {
+    try {
+      return await request;
+    } catch (err) {
+      if (!(err instanceof UpstreamError)) throw err;
+      const hint = err.status === 401 ? " - check OPENWEATHER_API_KEY (new keys can take a couple of hours to activate)" : "";
+      logger.error(`[owm] ${err.message}${hint}`);
+      throw weatherUnavailable(err);
+    }
+  }
+
+  async function getAdvice(input: AdviceInput): Promise<Advice> {
+    try {
+      return { status: "ok", model: advisor.model, recommendations: await advisor.recommend(input) };
+    } catch (err) {
+      // The weather numbers are useful without the AI part, so this is not an error response.
+      logger.error(`[groq] ${err instanceof Error ? err.message : String(err)}`);
+      return { status: "unavailable", message: adviceUnavailableMessage(err) };
+    }
+  }
+
   const app = express();
   app.use(express.json({ limit: "10kb" }));
 
@@ -115,27 +136,6 @@ export function createApp({ weather, advisor, now = () => new Date(), logger = c
 
   app.use(errorHandler(logger));
   return app;
-
-  async function fromWeatherService<T>(request: Promise<T>): Promise<T> {
-    try {
-      return await request;
-    } catch (err) {
-      if (!(err instanceof UpstreamError)) throw err;
-      const hint = err.status === 401 ? " - check OPENWEATHER_API_KEY (new keys can take a couple of hours to activate)" : "";
-      logger.error(`[owm] ${err.message}${hint}`);
-      throw weatherUnavailable(err);
-    }
-  }
-
-  async function getAdvice(input: AdviceInput): Promise<Advice> {
-    try {
-      return { status: "ok", model: advisor.model, recommendations: await advisor.recommend(input) };
-    } catch (err) {
-      // The weather numbers are useful without the AI part, so this is not an error response.
-      logger.error(`[groq] ${err instanceof Error ? err.message : String(err)}`);
-      return { status: "unavailable", message: adviceUnavailableMessage(err) };
-    }
-  }
 }
 
 function parse<S extends z.ZodType>(schema: S, data: unknown): z.output<S> {
