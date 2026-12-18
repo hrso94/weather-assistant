@@ -2,6 +2,8 @@
 
 Pick a city, a day (today or up to 5 days ahead) and optionally something about yourself: whether you get cold easily, or go running, cycling, out with kids or walking a dog. The app fetches the forecast from OpenWeatherMap, aggregates it in code and asks an LLM on Groq for personalized advice on clothing, activities and warnings. Each piece of advice cites the forecast values it relies on.
 
+![Weather Assistant: real forecast for Split with AI recommendations for a cold-sensitive cyclist](docs/screenshot.png)
+
 **Stack:** TypeScript everywhere. Node.js + Express backend, Vue 3 + Vite frontend, Zod for validation, Vitest for tests.
 
 ## How it works
@@ -68,41 +70,59 @@ The keys exist only in the backend's `.env`, which git ignores. The browser talk
 ```bash
 # 1. Find the city. Several matches are all returned, for the user to choose.
 curl "http://localhost:3000/api/geocode?city=Zagreb"
-# -> {"locations":[{"name":"Zagreb","state":"City of Zagreb","country":"HR","lat":...,"lon":...}]}
+# {"locations":[{"name":"Zagreb","country":"HR","lat":45.84264135,"lon":15.962231476593626},
+#   {"name":"Zagreb","state":"Federation of Bosnia and Herzegovina","country":"BA","lat":44.7011473,"lon":16.6862718}]}
 
 # 2. Get the forecast summary and recommendations for the chosen location.
 curl -X POST http://localhost:3000/api/recommendations \
   -H "Content-Type: application/json" \
   -d '{
-        "location": {"name": "Zagreb", "country": "HR", "lat": 45.81, "lon": 15.98},
+        "location": {"name": "Split", "country": "HR", "lat": 43.5116, "lon": 16.44},
         "date": "2026-12-19",
-        "profile": {"tags": ["cycling", "cold-sensitive"], "note": "commuting to work"}
+        "profile": {"tags": ["cycling"], "note": "commuting to work"}
       }'
 ```
 
-Response shape (trimmed, illustrative values):
+A real response (trimmed: two periods and some advice items left out):
 
 ```jsonc
 {
-  "location": { "name": "Zagreb", "country": "HR", "lat": 45.81, "lon": 15.98 },
+  "location": { "name": "Split", "country": "HR", "lat": 43.5116, "lon": 16.44 },
   "date": "2026-12-19",
   "weather": {                       // from OpenWeatherMap, aggregated in code
+    "date": "2026-12-19",
     "coverage": { "fromLocalTime": "01:00", "toLocalTime": "22:00", "slotCount": 8, "isPartial": false },
-    "temperature": { "minC": -1, "maxC": 6 },
-    "feelsLike": { "minC": -5, "maxC": 3 },
-    "precipitation": { "maxProbabilityPct": 64, "rainMm": 1.9, "snowMm": 0 },
-    "wind": { "maxSpeedKmh": 19, "maxGustKmh": 38 },
-    "condition": { "id": 500, "main": "Rain", "description": "light rain", "icon": "10d" },
-    "periods": { "morning": { /* same fields */ }, "afternoon": { }, "evening": { } }
+    "temperature": { "minC": 13, "maxC": 15 },
+    "feelsLike": { "minC": 13, "maxC": 15 },
+    "precipitation": { "maxProbabilityPct": 100, "rainMm": 31.3, "snowMm": 0 },
+    "wind": { "maxSpeedKmh": 19, "maxGustKmh": 41 },
+    "condition": { "id": 501, "main": "Rain", "description": "moderate rain", "icon": "10n" },
+    "periods": {
+      "morning": {
+        "temperature": { "minC": 14, "maxC": 14 }, "feelsLike": { "minC": 14, "maxC": 14 },
+        "precipitation": { "maxProbabilityPct": 100, "rainMm": 3.7, "snowMm": 0 },
+        "wind": { "maxSpeedKmh": 19, "maxGustKmh": 41 },
+        "condition": { "id": 500, "main": "Rain", "description": "light rain", "icon": "10n" }
+      },
+      "afternoon": { /* same fields */ },
+      "evening": { /* same fields */ }
+    }
   },
   "advice": {                        // from the LLM; never the source of a number
     "status": "ok",
     "model": "openai/gpt-oss-20b",
     "recommendations": {
-      "summary": "...",
-      "clothing": [{ "title": "...", "reason": "..." }],
-      "activities": [{ "title": "...", "reason": "..." }],
-      "warnings": [{ "title": "...", "reason": "..." }]
+      "summary": "A wet day with moderate rain all day; temperatures stay cool at 13–15 °C, so be prepared for rain while commuting.",
+      "clothing": [
+        { "title": "Waterproof jacket", "reason": "100% chance of rain and moderate rain throughout the day." },
+        { "title": "Waterproof shoes", "reason": "Rain expected all day with 31.3 mm total." }
+      ],
+      "activities": [
+        { "title": "Plan alternate route", "reason": "Wind gusts up to 41 km/h could make cycling harder; choose a sheltered path." }
+      ],
+      "warnings": [
+        { "title": "Rain all day", "reason": "100% chance of rain and moderate rain throughout the day." }
+      ]
     }
   }
 }
@@ -166,7 +186,26 @@ The LLM is not deterministic, so every scenario runs several times and the repor
 | Afternoon thunderstorm + runner | warn about the storm and suggest running in the morning or indoors |
 | 32 °C + dog | suggest walking early or late, with dog-specific advice |
 
-Every scenario also runs a **grounding check**: each number the model quotes with a unit (°C, %, km/h, mm) must exist in the weather data it was given. This measures directly that numbers do not come from the LLM. The script exits with code 1 if the overall pass rate drops below 80% (`EVAL_MIN_PASS_RATE`), so it could gate a CI job.
+Every scenario also runs a **grounding check**: each number the model quotes with a unit (°C, %, km/h, mm) must exist in the weather data it was given (or be one of the warning thresholds the prompt states). This measures directly that numbers do not come from the LLM. The script exits with code 1 if the overall pass rate drops below 80% (`EVAL_MIN_PASS_RATE`), so it could gate a CI job.
+
+### Results (`openai/gpt-oss-20b`, free tier)
+
+| Run | Passed |
+| --- | --- |
+| First prompt, 1 run per scenario | 4/8 |
+| Prompt with mandatory-warning rules, 3 runs per scenario | 22/24 (92%) |
+| Same code, second eval | 20/24 (83%) |
+
+The eval found real problems. With the first prompt, the model called a 35 °C day "ideal for outdoor activities", with no water, sun protection or heat warning. Warnings also ignored the user's activity: "Strong wind" was given to a cyclist without mentioning the bike. The fix was general domain rules, not phrasing tuned to the tests:
+
+- a warning is mandatory above or below set thresholds (heat, frost, wind, gusts, precipitation chance, thunderstorms, snow);
+- the profile's activities have to be named in the warnings that affect them.
+
+The thresholds live in code as constants, shared by the prompt and the grounding check.
+
+The two runs of the same code (92% vs 83%) show how noisy 24 samples are: one failure moves the rate by 4 points. The weakest scenario is the cyclist in strong wind, where the warning still sometimes talks about wind without naming the bike. The grounding check passed in every run: the model never quoted a number that was not in its data.
+
+Each request uses about 1,500 prompt tokens and up to ~1,000 completion tokens (gpt-oss also reasons). The free tier allows 8,000 tokens per minute, so the eval regularly hits 429s; the retry logic waits for `Retry-After` and continues.
 
 ## Architecture
 
@@ -210,7 +249,7 @@ If validation fails, the model is asked once more; after that the user gets the 
 
 **Available dates come from the data.** The forecast covers about 120 hours from now, so day +5 is usually partial and at some times of day not covered at all. The server therefore checks the requested date against the dates the forecast actually contains, and the error lists them. A cheap pre-check rejects dates that are invalid in every time zone before any API call, which saves quota. Partial days (today, day +5) are flagged in the UI with the hours they cover.
 
-**Ambiguous cities are the user's choice.** Geocoding returns up to 5 matches (duplicates removed). If there is more than one, the UI asks which one, instead of silently taking the first. `/api/recommendations` therefore takes coordinates, never a bare city name.
+**Ambiguous cities are the user's choice.** Geocoding returns up to 5 matches, and the real API also returns administrative variants such as "City of Zagreb", "Grad Split" or "Chelsea" for London. When some results carry exactly the typed name (ignoring case and diacritics), only those are kept, and duplicates are removed. "Split" then goes straight through, while "Paris" offers France, Texas and Kentucky. When more than one place remains, the UI asks which one instead of silently taking the first. `/api/recommendations` therefore takes coordinates, never a bare city name.
 
 **Errors are typed and mapped once.**
 
@@ -232,6 +271,8 @@ If validation fails, the model is asked once more; after that the user gets the 
 - **Fixed UTC offset:** `city.timezone` is the offset when the forecast is fetched. If a daylight-saving switch falls inside the 5-day window, local hours after it are off by one hour.
 - **No UV index, air quality or pollen** in the free API, so the advice cannot use them, and the prompt forbids inventing them.
 - **Eval checks are keyword-based:** fast and transparent, but they can miss a synonym or pass a weak answer.
+- **Advice quality has rough edges:** with the small 20B model, an occasional reason is slightly off, e.g. calling the morning the heaviest rain when it is the lightest. The numbers on screen are always correct, because they never come from the model.
+- **Groq free tier:** 8,000 tokens per minute is a few requests per minute. Under load, users would see the "rate limit" fallback message.
 - English only; no caching, so every request calls both APIs.
 
 ## What I would improve next
