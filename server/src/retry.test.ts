@@ -91,8 +91,9 @@ describe("fetchJson", () => {
 
   it("never puts the URL (and its API key) into the error message", async () => {
     const fetchFn = async () => new Response("{}", { status: 401 });
-    const err = await fetchJson(fetchFn, "https://x.test/?appid=SECRET", opts).catch((e) => e);
-    expect(String(err.message)).not.toContain("SECRET");
+    const err = (await fetchJson(fetchFn, "https://x.test/?appid=SECRET", opts).catch((e: unknown) => e)) as Error;
+    expect(err).toBeInstanceOf(UpstreamError);
+    expect(err.message).not.toContain("SECRET");
   });
 });
 
