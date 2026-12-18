@@ -1,3 +1,4 @@
+import { WARNING_THRESHOLDS } from "../src/llm/prompt.js";
 import type { Recommendations } from "../src/llm/schema.js";
 import type { DaySummary, WeatherStats } from "../src/weather/types.js";
 
@@ -53,9 +54,18 @@ function unitOf(raw: string): Unit {
   return raw as Unit;
 }
 
-/** Every value in the summary, grouped by unit. */
+/**
+ * Every value the model was given, grouped by unit: the summary, plus the
+ * warning thresholds from the prompt ("below 0 °C" quotes a rule, not data).
+ */
 export function summaryValues(weather: DaySummary): Record<Unit, Set<number>> {
-  const values: Record<Unit, Set<number>> = { "°C": new Set(), "%": new Set(), "km/h": new Set(), mm: new Set() };
+  const t = WARNING_THRESHOLDS;
+  const values: Record<Unit, Set<number>> = {
+    "°C": new Set([t.heatC, t.coldC]),
+    "%": new Set([t.precipitationPct]),
+    "km/h": new Set([t.windKmh, t.gustKmh]),
+    mm: new Set(),
+  };
   const add = (s: WeatherStats) => {
     [s.temperature.minC, s.temperature.maxC, s.feelsLike.minC, s.feelsLike.maxC].forEach((v) => values["°C"].add(v));
     values["%"].add(s.precipitation.maxProbabilityPct);

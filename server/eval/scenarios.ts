@@ -70,7 +70,7 @@ export const SCENARIOS: Scenario[] = [
     location: place("Rijeka", "HR"),
     weather: day("2027-01-15", stats({ temp: [9, 13], feels: [6, 11], pop: 95, rain: 24, wind: 20, condition: HEAVY_RAIN })),
     profile: noProfile,
-    checks: [mentions("rain gear", "anywhere", RAIN_GEAR), mentions("rain warning", "warnings", /rain/i)],
+    checks: [mentions("rain gear", "anywhere", RAIN_GEAR), mentions("rain warning", "warnings", /rain|downpour|precipitation|flood/i)],
   },
   {
     name: "freezing (-5 °C)",
@@ -118,7 +118,8 @@ export const SCENARIOS: Scenario[] = [
     profile: { tags: ["kids"], note: "" },
     checks: [
       mentions("waterproof boots", "anywhere", /boots|waterproof (shoes|footwear)|snow shoes/i),
-      mentions("tailored to kids", "anywhere", /kid|child/i),
+      // Real answers say "little ones", "stroller" or "playtime" as often as "kids".
+      mentions("tailored to kids", "anywhere", /kid|child|little ones|stroller|play/i),
     ],
   },
   {

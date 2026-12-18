@@ -36,6 +36,11 @@ describe("numbersAreGrounded", () => {
     expect(result.passed).toBe(true);
   });
 
+  it("accepts the warning thresholds the prompt gives the model", () => {
+    const result = numbersAreGrounded(answer("Ice is likely below 0 °C."), sampleDaySummary);
+    expect(result.passed).toBe(true);
+  });
+
   it("fails on an invented value and names it", () => {
     const result = numbersAreGrounded(answer("UV is high and it feels like -9 °C."), sampleDaySummary);
     expect(result).toMatchObject({ passed: false, detail: "not in data: -9 °C" });
