@@ -1,0 +1,9 @@
+services:
+  app:
+    build: .
+    # API keys are read from .env when the container starts; they are never baked into the image.
+    env_file: .env
+    environment:
+      PORT: "3000"
+    ports:
+      - "3000:3000"
