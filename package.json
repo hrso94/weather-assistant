@@ -2,14 +2,23 @@
   "name": "weather-assistant",
   "private": true,
   "workspaces": [
-    "server"
+    "server",
+    "web"
   ],
   "scripts": {
+    "dev": "concurrently -n server,web -c blue,green \"npm:dev:server\" \"npm:dev:web\"",
     "dev:server": "npm run dev -w server",
-    "test": "npm test --workspaces --if-present",
-    "typecheck": "npm run typecheck --workspaces --if-present"
+    "dev:web": "npm run dev -w web",
+    "build": "npm run build --workspaces",
+    "start": "npm start -w server",
+    "test": "npm test -w server",
+    "eval": "npm run eval -w server",
+    "typecheck": "npm run typecheck --workspaces"
   },
   "engines": {
     "node": ">=20.19"
+  },
+  "devDependencies": {
+    "concurrently": "^10.1.0"
   }
 }
