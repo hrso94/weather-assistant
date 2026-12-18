@@ -71,7 +71,8 @@ export function createOwmClient({ apiKey, fetch: fetchFn = fetch, timeoutMs = 50
   return {
     async geocode(city) {
       const results = await get("/geo/1.0/direct", { q: city, limit: "5" }, geocodingSchema);
-      return dedupeLocations(results.map(({ name, state, country, lat, lon }) => ({ name, state, country, lat, lon })));
+      const locations = results.map(({ name, state, country, lat, lon }) => ({ name, state, country, lat, lon }));
+      return dedupeLocations(preferExactNames(city, locations));
     },
 
     async forecast(lat, lon) {
@@ -98,6 +99,22 @@ export function createOwmClient({ apiKey, fetch: fetchFn = fetch, timeoutMs = 50
       };
     },
   };
+}
+
+/**
+ * Geocoding also matches administrative variants ("City of Zagreb", "Grad
+ * Split", "Chelsea" for London). When some results carry exactly the name the
+ * user typed, keep only those, so "Split" needs no choice while "Paris" still
+ * offers France and Texas. "Paris, FR" compares only the part before the comma.
+ */
+export function preferExactNames(query: string, locations: Location[]): Location[] {
+  const wanted = normalizeName(query.split(",")[0] ?? "");
+  const exact = locations.filter((l) => normalizeName(l.name) === wanted);
+  return exact.length > 0 ? exact : locations;
+}
+
+function normalizeName(name: string): string {
+  return name.normalize("NFD").replace(/\p{Diacritic}/gu, "").trim().toLowerCase();
 }
 
 /** Geocoding sometimes returns the same place twice (e.g. city and municipality). */

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { owmForecastItem, owmForecastResponse } from "../../test/fixtures.js";
-import { createOwmClient, dedupeLocations } from "./owm.js";
+import { createOwmClient, dedupeLocations, preferExactNames } from "./owm.js";
 
 const jsonResponse = (body: unknown) => async () => Response.json(body);
 
@@ -49,5 +49,29 @@ describe("dedupeLocations", () => {
     const zagreb = { name: "Zagreb", state: "City of Zagreb", country: "HR", lat: 45.81, lon: 15.98 };
     const paris = { name: "Paris", state: "Texas", country: "US", lat: 33.66, lon: -95.56 };
     expect(dedupeLocations([zagreb, { ...zagreb, lat: 45.8 }, paris])).toEqual([zagreb, paris]);
+  });
+});
+
+describe("preferExactNames", () => {
+  // Shapes taken from real Geocoding API answers.
+  const loc = (name: string, country: string, state?: string) => ({ name, state, country, lat: 0, lon: 0 });
+
+  it("drops administrative variants when the exact name exists", () => {
+    const split = [loc("Split", "HR"), loc("Grad Split", "HR")];
+    expect(preferExactNames("Split", split).map((l) => l.name)).toEqual(["Split"]);
+  });
+
+  it("keeps every place that really has the name", () => {
+    const paris = [loc("Paris", "FR", "Ile-de-France"), loc("Paris", "US", "Texas"), loc("City of Paris", "FR")];
+    expect(preferExactNames("paris, FR", paris)).toHaveLength(2);
+  });
+
+  it("ignores case and diacritics", () => {
+    expect(preferExactNames("gospic", [loc("Gospić", "HR"), loc("Gospić County", "HR")])).toHaveLength(1);
+  });
+
+  it("keeps all results when none matches exactly", () => {
+    const results = [loc("City of Zagreb", "HR"), loc("Zagreb County", "HR")];
+    expect(preferExactNames("Zagrebb", results)).toEqual(results);
   });
 });
