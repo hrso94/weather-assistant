@@ -83,6 +83,39 @@ export function groqCompletion(content: string) {
 export const validRecommendations = {
   summary: "A cold, mostly cloudy day with rain likely in the afternoon.",
   clothing: [{ title: "Waterproof jacket", reason: "83% chance of rain in the afternoon." }],
-  activities: [{ title: "Go out in the morning", reason: "The morning stays dry at 0% chance of rain." }],
+  activities: [{ title: "Go out in the morning", reason: "Only a 10% chance of rain in the morning." }],
   warnings: [],
 };
+
+const clouds = { id: 803, main: "Clouds", description: "broken clouds", icon: "04d" };
+const rain = { id: 501, main: "Rain", description: "moderate rain", icon: "10d" };
+
+/** A plausible aggregated day, for tests that start after aggregation. */
+export const sampleDaySummary = {
+  date: "2026-12-18",
+  coverage: { fromLocalTime: "01:00", toLocalTime: "22:00", slotCount: 8, isPartial: false },
+  temperature: { minC: -3, maxC: 7 },
+  feelsLike: { minC: -6, maxC: 4 },
+  precipitation: { maxProbabilityPct: 83, rainMm: 2.8, snowMm: 0 },
+  wind: { maxSpeedKmh: 18, maxGustKmh: 37 },
+  condition: rain,
+  periods: {
+    morning: {
+      temperature: { minC: 0, maxC: 4 },
+      feelsLike: { minC: -3, maxC: 1 },
+      precipitation: { maxProbabilityPct: 10, rainMm: 0, snowMm: 0 },
+      wind: { maxSpeedKmh: 7, maxGustKmh: null },
+      condition: clouds,
+    },
+    afternoon: {
+      temperature: { minC: 5, maxC: 7 },
+      feelsLike: { minC: 2, maxC: 4 },
+      precipitation: { maxProbabilityPct: 83, rainMm: 2.3, snowMm: 0 },
+      wind: { maxSpeedKmh: 18, maxGustKmh: 37 },
+      condition: rain,
+    },
+    evening: null,
+  },
+};
+
+export const zagreb = { name: "Zagreb", state: "City of Zagreb", country: "HR", lat: 45.8, lon: 15.97 };
